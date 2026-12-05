@@ -12,10 +12,18 @@
       </div>
     </div>
     <div class="header-actions">
-      <button 
-        *ngIf="config.fields?.length && canWrite()" 
-        type="button" 
-        class="btn btn-primary" 
+      <button
+        *ngIf="routeKey === 'fermentacion'"
+        type="button"
+        class="btn btn-secondary"
+        (click)="toggleAlertsFilter()">
+        <span class="material-symbols-outlined">{{ onlyAlerts ? 'list' : 'warning' }}</span>
+        <span>{{ onlyAlerts ? 'Ver Todos' : 'Solo Alertas' }}</span>
+      </button>
+      <button
+        *ngIf="config.fields?.length && canWrite()"
+        type="button"
+        class="btn btn-primary"
         (click)="showForm ? cancelForm() : startNew()">
         <span class="material-symbols-outlined">{{ showForm ? 'close' : 'add' }}</span>
         <span>{{ showForm ? 'Cerrar Formulario' : (editingId !== null ? 'Editar Registro' : 'Nuevo Registro') }}</span>
@@ -46,53 +54,72 @@
         <span class="material-symbols-outlined">{{ editingId !== null ? 'edit_note' : 'add_circle' }}</span>
         <h2>{{ editingId !== null ? 'Editar Registro' : 'Crear Nuevo Registro' }}</h2>
       </div>
-      <button type="button" class="btn-close-panel" (click)="cancelForm()">
+      <button type="button" class="btn-close-panel" (click)="cancelForm()" aria-label="Cerrar formulario">
         <span class="material-symbols-outlined">close</span>
       </button>
     </div>
 
-    <form (ngSubmit)="save()" class="op-form">
+    <form (ngSubmit)="opForm.valid && save()" #opForm="ngForm" class="op-form">
       <div class="fields-grid">
         <div class="field-item" *ngFor="let field of config.fields">
           <label [for]="field.key">
             {{ field.label }}
-            <span class="req" *ngIf="field.key !== 'observaciones' && !(field.key === 'password' && editingId !== null)">*</span>
+            <span class="req" *ngIf="isFieldRequired(field)">*</span>
           </label>
 
-          <select 
-            *ngIf="field.type === 'select'" 
-            [id]="field.key" 
-            [name]="field.key" 
-            [(ngModel)]="draft[field.key]" 
-            required 
+          <!-- Relation dropdown (dynamic FK from backend) -->
+          <select
+            *ngIf="field.relationEndpoint && relationOptions[field.key]?.length"
+            [id]="field.key"
+            [name]="field.key"
+            [(ngModel)]="draft[field.key]"
+            [required]="isFieldRequired(field)"
+            class="form-select">
+            <option value="">Seleccionar {{ field.label.toLowerCase() }}...</option>
+            <option *ngFor="let opt of relationOptions[field.key]" [value]="opt.value">{{ opt.label }}</option>
+          </select>
+
+          <!-- Static select -->
+          <select
+            *ngIf="field.type === 'select'"
+            [id]="field.key"
+            [name]="field.key"
+            [(ngModel)]="draft[field.key]"
+            [required]="isFieldRequired(field)"
             class="form-select">
             <option value="">Seleccionar opción...</option>
             <option *ngFor="let opt of field.options" [value]="opt">{{ opt }}</option>
           </select>
 
-          <textarea 
-            *ngIf="!field.type && field.key === 'observaciones'" 
-            [id]="field.key" 
-            [name]="field.key" 
-            [(ngModel)]="draft[field.key]" 
-            rows="2" 
+          <!-- Observaciones textarea -->
+          <textarea
+            *ngIf="!field.type && !field.relationEndpoint && field.key === 'observaciones'"
+            [id]="field.key"
+            [name]="field.key"
+            [(ngModel)]="draft[field.key]"
+            rows="2"
             class="form-textarea"
             placeholder="Anotaciones u observaciones..."></textarea>
 
-          <input 
-            *ngIf="field.type !== 'select' && !( !field.type && field.key === 'observaciones')" 
-            [id]="field.key" 
-            [name]="field.key" 
-            [type]="field.type || 'text'" 
-            [(ngModel)]="draft[field.key]" 
-            [required]="field.key !== 'observaciones' && !(field.key === 'password' && editingId !== null)"
+          <!-- Standard input (fallback if relation list empty or regular field) -->
+          <input
+            *ngIf="field.type !== 'select' && !( !field.type && field.key === 'observaciones') && !(field.relationEndpoint && relationOptions[field.key]?.length)"
+            [id]="field.key"
+            [name]="field.key"
+            [type]="field.type || 'text'"
+            [(ngModel)]="draft[field.key]"
+            [required]="isFieldRequired(field)"
+            [min]="field.min ?? null"
+            [max]="field.max ?? null"
+            [attr.step]="field.type === 'number' ? 'any' : null"
+            [attr.minlength]="field.key === 'password' && editingId === null ? 6 : null"
             class="form-input"
             [placeholder]="field.label" />
         </div>
       </div>
 
       <div class="form-actions">
-        <button class="btn btn-primary" [disabled]="saving">
+        <button type="submit" class="btn btn-primary" [disabled]="saving || opForm.invalid">
           <span class="material-symbols-outlined">{{ saving ? 'hourglass_top' : 'save' }}</span>
           <span>{{ saving ? 'Guardando datos...' : (editingId !== null ? 'Guardar Cambios' : 'Registrar') }}</span>
         </button>
@@ -109,21 +136,21 @@
         <span>Consulta Rápida por {{ routeKey === 'lotes' ? 'Código de Lote' : 'ID de Lote' }}</span>
       </div>
       <form class="lookup-form" (ngSubmit)="routeKey === 'lotes' ? lookupCode() : lookupLot()">
-        <input 
-          name="lookupId" 
-          [(ngModel)]="lookupId" 
-          [placeholder]="routeKey === 'lotes' ? 'Ej. LOT-2026-001' : 'Ingresa ID numérico'" 
-          required 
+        <input
+          name="lookupId"
+          [(ngModel)]="lookupId"
+          [placeholder]="routeKey === 'lotes' ? 'Ej. LOTE-2026-001' : 'Ingresa ID numérico (ej. 1)'"
+          required
           class="form-input lookup-input" />
-        <button class="btn btn-primary">
-          <span class="material-symbols-outlined">travel_explore</span>
-          <span>Consultar</span>
+        <button type="submit" class="btn btn-primary" [disabled]="lookingUp || !lookupId.trim()">
+          <span class="material-symbols-outlined" [class.spin]="lookingUp">{{ lookingUp ? 'progress_activity' : 'travel_explore' }}</span>
+          <span>{{ lookingUp ? 'Buscando...' : 'Consultar' }}</span>
         </button>
       </form>
     </div>
   </section>
 
-  <!-- Modern Detail Inspector (Replaces raw JSON <pre>) -->
+  <!-- Single Object Detail Inspector -->
   <section class="cacao-card detail-modal" *ngIf="detail">
     <div class="panel-header detail-header">
       <div class="panel-header-left">
@@ -143,23 +170,102 @@
     </div>
   </section>
 
-  <!-- Records Table Card -->
-  <section class="cacao-card table-panel">
+  <!-- Array Lookup Inspector (e.g. Fermentación historial por lote) -->
+  <section class="cacao-card detail-modal" *ngIf="detailList && detailList.length">
+    <div class="panel-header detail-header">
+      <div class="panel-header-left">
+        <span class="material-symbols-outlined">history</span>
+        <h2>Historial del Lote ({{ detailList.length }} registros)</h2>
+      </div>
+      <button type="button" class="btn-close-panel" (click)="detailList = null" title="Cerrar historial">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+    <div class="table-responsive">
+      <table class="modern-table">
+        <thead>
+          <tr>
+            <th *ngFor="let key of keys(detailList[0])">{{ key }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of detailList">
+            <td *ngFor="let key of keys(item)">{{ value(item, key) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Dedicated Balance Integral Visual Summary -->
+  <section class="cacao-card table-panel" *ngIf="routeKey === 'balance' && !loading && balanceSummary">
     <div class="table-header-bar">
       <div class="table-title-area">
-        <h2>Listado de Registros</h2>
+        <h2>Balance Físico de Producción y Exportación</h2>
+        <span class="cacao-badge badge-emerald">Rendimiento {{ balanceSummary['porcentajeRendimiento'] }}%</span>
+      </div>
+    </div>
+
+    <div style="padding: 20px;">
+      <div class="cacao-alert cacao-alert-success" style="margin-bottom: 20px;">
+        <span class="material-symbols-outlined">balance</span>
+        <span><b>{{ balanceSummary['ecuacionFisicaVerificacion'] }}</b></span>
+      </div>
+
+      <div class="detail-grid">
+        <div class="detail-cell">
+          <span class="detail-key">Total Cosechado (Baba)</span>
+          <span class="detail-val">{{ balanceSummary['totalCosechadoBabaKg'] }} kg</span>
+        </div>
+        <div class="detail-cell">
+          <span class="detail-key">Total Granos Secos (Sec. 1)</span>
+          <span class="detail-val">{{ balanceSummary['totalGranosSecosKg'] }} kg</span>
+        </div>
+        <div class="detail-cell">
+          <span class="detail-key">Materia Prima a Molienda</span>
+          <span class="detail-val">{{ balanceSummary['totalMateriaPrimaProcesadaKg'] }} kg</span>
+        </div>
+        <div class="detail-cell">
+          <span class="detail-key">Polvo de Cacao Obtenido</span>
+          <span class="detail-val">{{ balanceSummary['totalPolvoCacaoProcesadoKg'] }} kg</span>
+        </div>
+        <div class="detail-cell">
+          <span class="detail-key">Manteca de Cacao Obtenida</span>
+          <span class="detail-val">{{ balanceSummary['totalMantecaProcesadaKg'] }} kg</span>
+        </div>
+        <div class="detail-cell">
+          <span class="detail-key">Total Exportado</span>
+          <span class="detail-val">{{ balanceSummary['totalExportadoKg'] }} kg</span>
+        </div>
+        <div class="detail-cell">
+          <span class="detail-key">Mermas / Evaporación / Cascarilla</span>
+          <span class="detail-val">{{ balanceSummary['totalMermasPerdidasKg'] }} kg</span>
+        </div>
+        <div class="detail-cell">
+          <span class="detail-key">Rendimiento Seco / Baba</span>
+          <span class="detail-val">{{ balanceSummary['porcentajeRendimiento'] }} %</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Records Table Card -->
+  <section class="cacao-card table-panel" *ngIf="routeKey !== 'balance'">
+    <div class="table-header-bar">
+      <div class="table-title-area">
+        <h2>{{ routeKey === 'fermentacion' && onlyAlerts ? 'Alertas de Temperatura (Fuera de 45°C–50°C)' : 'Listado de Registros' }}</h2>
         <span class="cacao-badge badge-gray">{{ filteredRows.length }} {{ filteredRows.length === 1 ? 'registro' : 'registros' }}</span>
       </div>
 
       <!-- Live Search Filter -->
       <div class="table-search-box">
         <span class="material-symbols-outlined">search</span>
-        <input 
-          type="text" 
-          [(ngModel)]="searchQuery" 
-          placeholder="Buscar en la tabla..." 
+        <input
+          type="text"
+          [(ngModel)]="searchQuery"
+          placeholder="Buscar en la tabla..."
           class="table-search-input" />
-        <button *ngIf="searchQuery" (click)="searchQuery = ''" class="btn-clear-search">
+        <button *ngIf="searchQuery" type="button" (click)="searchQuery = ''" class="btn-clear-search">
           <span class="material-symbols-outlined">close</span>
         </button>
       </div>
@@ -184,7 +290,7 @@
         <thead>
           <tr>
             <th *ngFor="let key of keys(filteredRows[0])">{{ key }}</th>
-            <th class="th-actions">Acciones</th>
+            <th *ngIf="hasRowActions()" class="th-actions">Acciones</th>
           </tr>
         </thead>
         <tbody>
@@ -197,75 +303,107 @@
                 </span>
               </ng-container>
 
+              <!-- Render Alerta Temperatura as badge -->
+              <ng-container *ngIf="key === 'alertaTemperatura'">
+                <span class="cacao-badge" [class.badge-rose]="row[key] === true" [class.badge-emerald]="row[key] !== true">
+                  {{ row[key] === true ? 'ALERTA' : 'ÓPTIMO' }}
+                </span>
+              </ng-container>
+
               <!-- Render Estado as badge -->
               <ng-container *ngIf="key === 'estado' || key === 'estadoPedido'">
-                <span class="cacao-badge" 
-                  [class.badge-emerald]="row[key] === 'DISPONIBLE' || row[key] === 'CONFIRMADO'"
-                  [class.badge-amber]="row[key] === 'PENDIENTE'"
-                  [class.badge-rose]="row[key] === 'MANTENIMIENTO'">
+                <span class="cacao-badge"
+                  [class.badge-emerald]="row[key] === 'DISPONIBLE' || row[key] === 'CONFIRMADO' || row[key] === 'DESPACHADO' || row[key] === 'SECADO_COMPLETO' || row[key] === 'EN_ALMACEN_GRANOS'"
+                  [class.badge-amber]="row[key] === 'PENDIENTE' || row[key] === 'EN_FERMENTACION' || row[key] === 'EN_SECADO'"
+                  [class.badge-rose]="row[key] === 'MANTENIMIENTO' || row[key] === 'CANCELADO'">
                   {{ row[key] }}
                 </span>
               </ng-container>
 
               <!-- Normal text for others -->
-              <ng-container *ngIf="key !== 'activo' && key !== 'estado' && key !== 'estadoPedido'">
+              <ng-container *ngIf="key !== 'activo' && key !== 'estado' && key !== 'estadoPedido' && key !== 'alertaTemperatura'">
                 {{ value(row, key) }}
               </ng-container>
             </td>
 
-            <td class="td-actions">
+            <td *ngIf="hasRowActions()" class="td-actions">
               <div class="action-buttons-group">
-                <button 
-                  *ngIf="['usuarios', 'proveedores', 'lotes', 'cajones', 'pedidos', 'packing'].includes(routeKey)" 
-                  type="button" 
-                  class="btn-row-action" 
-                  (click)="showDetail(row)"
-                  [title]="(routeKey === 'usuarios' || routeKey === 'proveedores') && canWrite() ? 'Editar fila' : 'Ver detalle'">
-                  <span class="material-symbols-outlined">{{ (routeKey === 'usuarios' || routeKey === 'proveedores') && canWrite() ? 'edit' : 'visibility' }}</span>
-                  <span>{{ (routeKey === 'usuarios' || routeKey === 'proveedores') && canWrite() ? 'Editar' : 'Detalle' }}</span>
+                <button
+                  *ngIf="config.editable && canWrite()"
+                  type="button"
+                  class="btn-row-action"
+                  (click)="edit(row)"
+                  title="Editar registro">
+                  <span class="material-symbols-outlined">edit</span>
+                  <span>Editar</span>
                 </button>
 
-                <button 
-                  *ngIf="(routeKey === 'usuarios' || routeKey === 'proveedores') && canWrite()" 
-                  type="button" 
-                  class="btn-row-action" 
+                <button
+                  *ngIf="['usuarios', 'proveedores', 'lotes', 'cajones', 'pedidos', 'packing', 'areas'].includes(routeKey)"
+                  type="button"
+                  class="btn-row-action"
+                  (click)="showDetail(row)"
+                  title="Ver detalle completo">
+                  <span class="material-symbols-outlined">visibility</span>
+                  <span>Detalle</span>
+                </button>
+
+                <button
+                  *ngIf="(routeKey === 'usuarios' || routeKey === 'proveedores') && canWrite()"
+                  type="button"
+                  class="btn-row-action"
                   [class.btn-row-danger]="row['activo'] !== false"
+                  [disabled]="actionBusyId === row['id']"
                   (click)="toggleActive(row)">
                   <span class="material-symbols-outlined">{{ row['activo'] === false ? 'toggle_on' : 'toggle_off' }}</span>
                   <span>{{ row['activo'] === false ? 'Activar' : 'Desactivar' }}</span>
                 </button>
 
-                <button 
-                  *ngIf="routeKey === 'pedidos' && row['estadoPedido'] === 'PENDIENTE' && canWrite()" 
-                  type="button" 
+                <button
+                  *ngIf="routeKey === 'pedidos' && row['estadoPedido'] === 'PENDIENTE' && canWrite()"
+                  type="button"
                   class="btn-row-action btn-row-success"
+                  [disabled]="actionBusyId === row['id']"
                   (click)="confirmOrder(row)">
                   <span class="material-symbols-outlined">check_circle</span>
                   <span>Confirmar</span>
                 </button>
 
-                <button 
-                  *ngIf="routeKey === 'fermentacion' && row['lote']?.id && canWrite()" 
-                  type="button" 
+                <button
+                  *ngIf="routeKey === 'pedidos' && (row['estadoPedido'] === 'PENDIENTE' || row['estadoPedido'] === 'CONFIRMADO') && canWrite()"
+                  type="button"
+                  class="btn-row-action btn-row-danger"
+                  [disabled]="actionBusyId === row['id']"
+                  (click)="cancelOrder(row)">
+                  <span class="material-symbols-outlined">cancel</span>
+                  <span>Cancelar</span>
+                </button>
+
+                <button
+                  *ngIf="routeKey === 'fermentacion' && row['lote']?.id && row['lote']?.estado === 'EN_FERMENTACION' && canWrite()"
+                  type="button"
                   class="btn-row-action btn-row-success"
+                  [disabled]="actionBusyId === row['lote'].id"
                   (click)="completeFermentation(row['lote'])">
                   <span class="material-symbols-outlined">task_alt</span>
                   <span>Completar Lote</span>
                 </button>
 
-                <button 
-                  *ngIf="routeKey === 'cajones' && row['estado'] !== 'MANTENIMIENTO' && canWrite()" 
-                  type="button" 
+                <button
+                  *ngIf="routeKey === 'cajones' && row['estado'] !== 'MANTENIMIENTO' && canWrite()"
+                  type="button"
                   class="btn-row-action btn-row-warning"
+                  [disabled]="actionBusyId === row['id']"
                   (click)="setBoxState(row, 'MANTENIMIENTO')">
                   <span class="material-symbols-outlined">build</span>
                   <span>Mantenimiento</span>
                 </button>
 
-                <button 
-                  *ngIf="routeKey === 'cajones' && row['estado'] === 'MANTENIMIENTO' && canWrite()" 
-                  type="button" 
+                <button
+                  *ngIf="routeKey === 'cajones' && row['estado'] === 'MANTENIMIENTO' && canWrite()"
+                  type="button"
                   class="btn-row-action btn-row-success"
+                  [disabled]="actionBusyId === row['id']"
                   (click)="setBoxState(row, 'DISPONIBLE')">
                   <span class="material-symbols-outlined">check</span>
                   <span>Disponible</span>

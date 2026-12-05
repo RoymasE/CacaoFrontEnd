@@ -1,5 +1,7 @@
-import { Component, OnInit, HostListener, ElementRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener, ElementRef } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { Api } from '../../Servicios/api';
+import { AuthService } from '../../Servicios/auth.service';
 import { canAccessPage, ROLE_LABELS, AppRole } from '../../Servicios/roles';
 import { Router, NavigationEnd } from '@angular/router';
 
@@ -24,9 +26,10 @@ export interface NavGroup {
   templateUrl: './menu.html',
   styleUrl: './menu.css',
 })
-export class Menu implements OnInit {
+export class Menu implements OnInit, OnDestroy {
   activeDropdown: string | null = null;
   mobileMenuOpen = false;
+  private routerSub?: Subscription;
 
   readonly groups: NavGroup[] = [
     {
@@ -73,8 +76,13 @@ export class Menu implements OnInit {
     },
   ];
 
-  constructor(private api: Api, private router: Router, private elRef: ElementRef) {
-    this.router.events.subscribe(event => {
+  constructor(
+    private api: Api,
+    private auth: AuthService,
+    private router: Router,
+    private elRef: ElementRef
+  ) {
+    this.routerSub = this.router.events.subscribe(event => {
       if (event instanceof NavigationEnd) {
         this.activeDropdown = null;
         this.mobileMenuOpen = false;
@@ -83,15 +91,22 @@ export class Menu implements OnInit {
   }
 
   ngOnInit(): void {
-    if (!localStorage.getItem('cacao_token')) return;
+    if (!this.auth.isAuthenticated()) return;
     this.api.get<any>('/auth/me').subscribe({
       next: user => {
         const name = [user.nombre, user.apellido].filter(Boolean).join(' ') || user.username;
-        if (name) localStorage.setItem('cacao_nombre', name);
-        if (user.rol) localStorage.setItem('cacao_rol', user.rol);
+        this.auth.updateProfile(name, user.rol);
       },
-      error: () => {},
+      error: err => {
+        if (err.status === 401) {
+          this.auth.clearSession();
+        }
+      },
     });
+  }
+
+  ngOnDestroy(): void {
+    this.routerSub?.unsubscribe();
   }
 
   @HostListener('document:click', ['$event'])
@@ -101,12 +116,21 @@ export class Menu implements OnInit {
     }
   }
 
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    this.closeMenus();
+  }
+
+  get isLoggedIn(): boolean {
+    return this.auth.isAuthenticated();
+  }
+
   get username(): string {
-    return localStorage.getItem('cacao_nombre') || '';
+    return this.isLoggedIn ? this.auth.username || 'Usuario' : '';
   }
 
   get role(): string {
-    return localStorage.getItem('cacao_rol') || '';
+    return this.isLoggedIn ? this.auth.role : '';
   }
 
   get roleLabel(): string {
@@ -114,7 +138,7 @@ export class Menu implements OnInit {
   }
 
   canSee(page: string): boolean {
-    return !!this.username && canAccessPage(page, this.role);
+    return this.isLoggedIn && canAccessPage(page, this.role);
   }
 
   toggleDropdown(groupId: string, event: MouseEvent): void {
@@ -132,7 +156,7 @@ export class Menu implements OnInit {
   }
 
   get visibleGroups(): NavGroup[] {
-    if (!this.username) return [];
+    if (!this.isLoggedIn) return [];
     return this.groups
       .map(group => ({
         ...group,
@@ -142,22 +166,31 @@ export class Menu implements OnInit {
   }
 
   isGroupActive(group: NavGroup): boolean {
-    return group.links.some(link => this.router.isActive(link.path, { paths: 'exact', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored' }));
+    return group.links.some(link =>
+      this.router.isActive(link.path, {
+        paths: 'exact',
+        queryParams: 'ignored',
+        fragment: 'ignored',
+        matrixParams: 'ignored',
+      })
+    );
   }
 
   get initials(): string {
-    return this.username
-      .split(' ')
-      .map(x => x[0])
-      .slice(0, 2)
-      .join('')
-      .toUpperCase() || 'CP';
+    return (
+      this.username
+        .split(' ')
+        .filter(Boolean)
+        .map(x => x[0])
+        .slice(0, 2)
+        .join('')
+        .toUpperCase() || 'CP'
+    );
   }
 
   logout(): void {
-    localStorage.removeItem('cacao_token');
-    localStorage.removeItem('cacao_nombre');
-    localStorage.removeItem('cacao_rol');
+    this.closeMenus();
+    this.auth.clearSession();
     this.router.navigateByUrl('/acceso');
   }
 }

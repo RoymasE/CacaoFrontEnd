@@ -11,7 +11,7 @@
       </div>
       <h1>Bienvenido, <em>{{ username }}</em></h1>
       <p class="welcome-desc">Control integral de cosecha, fermentación en cajones, curvas de secado, existencias y exportación internacional.</p>
-      
+
       <div class="welcome-actions">
         <a *ngIf="can('lotes')" routerLink="/lotes" class="btn btn-primary">
           <span class="material-symbols-outlined">add_circle</span>
@@ -47,29 +47,48 @@
   <section class="section-block">
     <div class="section-header">
       <div>
-        <span class="section-eyebrow">INDICADORES CLAVE</span>
+        <span class="section-eyebrow">INDICADORES CLAVE (DATOS REALES MYSQL)</span>
         <h2>Resumen Operativo</h2>
       </div>
-      <div *ngIf="loading" class="loading-tag">
-        <span class="material-symbols-outlined spin">progress_activity</span>
-        <span>Cargando datos...</span>
-      </div>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="loadSummary()" [disabled]="loading">
+        <span class="material-symbols-outlined" [class.spin]="loading">sync</span>
+        <span>{{ loading ? 'Cargando...' : 'Actualizar' }}</span>
+      </button>
     </div>
 
     <div class="cacao-alert cacao-alert-error" *ngIf="error">
       <span class="material-symbols-outlined">error</span>
       <span>{{ error }}</span>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="loadSummary()" style="margin-left: auto;">Reintentar</button>
     </div>
 
     <!-- Metrics Grid -->
     <div class="metrics-grid" *ngIf="!loading && summary">
-      <div class="metric-card" *ngFor="let m of metricsList()" [class.metric-highlight]="m.highlight">
+      <div class="metric-card" *ngFor="let m of metrics" [class.metric-highlight]="m.highlight">
         <div class="metric-icon-wrap" [attr.data-tone]="m.tone">
           <span class="material-symbols-outlined">{{ m.icon }}</span>
         </div>
         <div class="metric-info">
           <span class="metric-label">{{ m.label }}</span>
           <span class="metric-value">{{ m.value }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Real Breakdown Cards (Variedades & Países) -->
+    <div class="metrics-grid" *ngIf="!loading && summary && (varietyBreakdown.length || countryBreakdown.length)" style="margin-top: 16px;">
+      <div class="cacao-card" style="padding: 16px;" *ngIf="varietyBreakdown.length">
+        <span class="section-eyebrow">COSECHA POR VARIEDAD</span>
+        <div *ngFor="let v of varietyBreakdown" style="display:flex; justify-content:space-between; margin-top:8px; font-size:13px;">
+          <span>{{ v.label }}</span>
+          <b>{{ v.kg.toLocaleString() }} kg</b>
+        </div>
+      </div>
+      <div class="cacao-card" style="padding: 16px;" *ngIf="countryBreakdown.length">
+        <span class="section-eyebrow">EXPORTACIONES POR PAÍS</span>
+        <div *ngFor="let c of countryBreakdown" style="display:flex; justify-content:space-between; margin-top:8px; font-size:13px;">
+          <span>{{ c.label }}</span>
+          <b>{{ c.kg.toLocaleString() }} kg</b>
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-
+import { RouterModule } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
 import { Productos } from './productos';
 
 describe('Productos', () => {
@@ -8,12 +9,13 @@ describe('Productos', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      imports: [RouterModule.forRoot([])],
       declarations: [Productos],
+      providers: [provideHttpClient()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Productos);
     component = fixture.componentInstance;
-    await fixture.whenStable();
   });
 
   it('should create', () => {

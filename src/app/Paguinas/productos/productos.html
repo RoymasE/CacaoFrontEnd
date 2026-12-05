@@ -8,15 +8,24 @@
       <div>
         <span class="cacao-badge badge-cacao">Almacén & Producción</span>
         <h1 class="page-title">Inventario Central de Cacao</h1>
-        <p class="page-subtitle">Gestión de existencias separada por secciones productivas para despacho internacional.</p>
+        <p class="page-subtitle">Existencias reales en MySQL separadas por secciones productivas para despacho internacional.</p>
       </div>
     </div>
     <div class="header-actions">
-      <a routerLink="/balance" class="btn btn-secondary">
+      <button type="button" class="btn btn-secondary" (click)="load()" [disabled]="loading">
+        <span class="material-symbols-outlined" [class.spin]="loading">sync</span>
+        <span>Actualizar</span>
+      </button>
+      <a *ngIf="canAccessBalance" routerLink="/balance" class="btn btn-secondary">
         <span class="material-symbols-outlined">monitoring</span>
         <span>Ver Balance de Masas</span>
       </a>
     </div>
+  </div>
+
+  <div class="cacao-alert cacao-alert-error" *ngIf="error">
+    <span class="material-symbols-outlined">error</span>
+    <span>{{ error }}</span>
   </div>
 
   <!-- Sections Cards Grid -->
@@ -41,16 +50,16 @@
 
       <div class="card-specs">
         <div class="spec-item">
-          <span class="spec-label">Humedad Objetivo</span>
-          <span class="spec-value">6.5% – 7.5%</span>
+          <span class="spec-label">Stock Disponible</span>
+          <span class="spec-value">{{ loading ? '...' : (stockDisponibleGranosKg.toLocaleString() + ' kg') }}</span>
+        </div>
+        <div class="spec-item">
+          <span class="spec-label">Total Pesado</span>
+          <span class="spec-value">{{ loading ? '...' : (totalGranosSecosKg.toLocaleString() + ' kg') }}</span>
         </div>
         <div class="spec-item">
           <span class="spec-label">Presentación</span>
-          <span class="spec-value">Sacos de Yute 60kg</span>
-        </div>
-        <div class="spec-item">
-          <span class="spec-label">Destino Principal</span>
-          <span class="spec-value">Packing & Aduanas</span>
+          <span class="spec-value">Sacos de Yute 60 kg</span>
         </div>
       </div>
 
@@ -78,21 +87,21 @@
 
       <h2>Polvo, Manteca y Derivados</h2>
       <p class="card-description">
-        Molienda y prensado hidráulico de materia prima. Trazabilidad de rendimientos porcentuales para manteca pura de cacao, polvo desgrasado alcalinizado y control de mermas/cascarilla.
+        Molienda y prensado hidráulico de materia prima. Trazabilidad de rendimientos porcentuales para manteca pura de cacao, polvo desgrasado y control de mermas/cascarilla.
       </p>
 
       <div class="card-specs">
         <div class="spec-item">
-          <span class="spec-label">Subproductos</span>
-          <span class="spec-value">Polvo y Manteca Pura</span>
+          <span class="spec-label">Stock Polvo Disp.</span>
+          <span class="spec-value">{{ loading ? '...' : (stockDisponiblePolvoKg.toLocaleString() + ' kg') }}</span>
+        </div>
+        <div class="spec-item">
+          <span class="spec-label">Polvo Producido</span>
+          <span class="spec-value">{{ loading ? '...' : (totalPolvoCacaoKg.toLocaleString() + ' kg') }}</span>
         </div>
         <div class="spec-item">
           <span class="spec-label">Control de Mermas</span>
           <span class="spec-value">Cascarilla & Residuo</span>
-        </div>
-        <div class="spec-item">
-          <span class="spec-label">Aplicación</span>
-          <span class="spec-value">Chocolatería Gourmet</span>
         </div>
       </div>
 
