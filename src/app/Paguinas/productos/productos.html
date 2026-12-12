@@ -1,0 +1,23 @@
+<main class="page">
+  <div class="page-heading"><div><p class="eyebrow">COMERCIAL</p><h1>Clientes internacionales</h1><p class="muted">Administra las empresas importadoras y sus datos de contacto.</p></div><button class="secondary" type="button" (click)="cargar()">Actualizar lista</button></div>
+  <p class="error" role="alert" *ngIf="error">{{ error }}</p><p class="success" *ngIf="mensaje">{{ mensaje }}</p>
+  <section class="panel">
+    <h2>{{ editandoId ? 'Editar cliente' : 'Registrar cliente' }}</h2>
+    <form class="client-form" (ngSubmit)="registrar()">
+      <label>Empresa<input name="nombreEmpresa" [(ngModel)]="formulario.nombreEmpresa" required maxlength="150"></label>
+      <label>País de destino<input name="paisDestino" [(ngModel)]="formulario.paisDestino" required maxlength="100"></label>
+      <label>Persona de contacto<input name="personaContacto" [(ngModel)]="formulario.personaContacto" maxlength="100"></label>
+      <label>Correo electrónico<input name="email" [(ngModel)]="formulario.email" type="email" required maxlength="100"></label>
+      <label>Teléfono<input name="telefono" [(ngModel)]="formulario.telefono" maxlength="30"></label>
+      <label>Dirección fiscal<input name="direccionFiscal" [(ngModel)]="formulario.direccionFiscal" maxlength="255"></label>
+      <button class="primary form-submit" type="submit">{{ editandoId ? 'Guardar cambios' : 'Guardar cliente' }}</button>
+      <button *ngIf="editandoId" class="secondary form-submit" type="button" (click)="cancelarEdicion()">Cancelar edición</button>
+    </form>
+  </section>
+  <section class="panel table-panel"><h2>Clientes registrados <span class="count">{{ clientes.length }}</span></h2>
+    <p class="muted" *ngIf="cargando">Cargando clientes…</p><p class="muted" *ngIf="!cargando && clientes.length === 0 && !error">Todavía no hay clientes registrados.</p>
+    <div class="table-scroll" *ngIf="clientes.length"><table><thead><tr><th>Empresa</th><th>Destino</th><th>Contacto</th><th>Correo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+      <tr *ngFor="let cliente of clientes"><td>{{ cliente.nombreEmpresa }}</td><td>{{ cliente.paisDestino }}</td><td>{{ cliente.personaContacto || '—' }}</td><td>{{ cliente.email }}</td><td><span class="badge" [class.inactive]="!cliente.activo">{{ cliente.activo ? 'Activo' : 'Inactivo' }}</span></td><td><button class="text-button" type="button" (click)="editar(cliente)">Editar</button><button class="text-button" type="button" (click)="cambiarEstado(cliente)">{{ cliente.activo ? 'Desactivar' : 'Activar' }}</button></td></tr>
+    </tbody></table></div>
+  </section>
+</main>

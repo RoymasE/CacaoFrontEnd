@@ -1,0 +1,56 @@
+<main class="page">
+  <div class="page-heading">
+    <div><p class="eyebrow">{{ api.rol() }}</p><h1>{{ config.title }}</h1><p class="muted">{{ config.description }}</p></div>
+    <button class="secondary" type="button" (click)="cargar()">Actualizar</button>
+  </div>
+
+  <p class="error" role="alert" *ngIf="error">{{ error }}</p>
+  <p class="success" role="status" *ngIf="mensaje">{{ mensaje }}</p>
+
+  <section class="panel" *ngIf="puedeEscribir && config.fields?.length">
+    <h2>{{ editingId ? 'Editar registro' : 'Registrar' }}</h2>
+    <form class="operation-form" (ngSubmit)="guardar()">
+      <label *ngFor="let field of config.fields" [hidden]="editingId && field.key === 'username'" [class.wide]="field.type === 'textarea'" [class.check-field]="field.type === 'checkbox'">
+        <ng-container *ngIf="field.type !== 'checkbox'">{{ field.label }}</ng-container>
+        <select *ngIf="field.optionsPath" [name]="field.key" [(ngModel)]="formulario[field.key]" [required]="campoRequerido(field.key)" [disabled]="cargandoOpciones[field.key] || !!editingId && field.key === 'username'">
+          <option [ngValue]="null">{{ cargandoOpciones[field.key] ? 'Cargando opciones…' : 'Selecciona…' }}</option>
+          <option *ngFor="let option of opcionesRelacion[field.key]" [ngValue]="option.id">{{ etiquetaOpcion(field, option) }}</option>
+        </select>
+        <select *ngIf="field.type === 'select' && !field.optionsPath" [name]="field.key" [(ngModel)]="formulario[field.key]" [required]="campoRequerido(field.key)" [disabled]="!!editingId && field.key === 'username'">
+          <option value="">Selecciona…</option><option *ngFor="let option of field.options" [value]="option">{{ option }}</option>
+        </select>
+        <textarea *ngIf="field.type === 'textarea'" [name]="field.key" [(ngModel)]="formulario[field.key]" [required]="campoRequerido(field.key)" [disabled]="!!editingId && field.key === 'username'" rows="2"></textarea>
+        <input *ngIf="!field.optionsPath && field.type !== 'select' && field.type !== 'textarea' && field.type !== 'checkbox'" [name]="field.key" [type]="field.type || 'text'" [(ngModel)]="formulario[field.key]" [required]="campoRequerido(field.key)" [disabled]="!!editingId && field.key === 'username'" [step]="field.type === 'number' ? 'any' : null">
+        <small class="muted" *ngIf="field.optionsPath && errorOpciones[field.key]">{{ errorOpciones[field.key] }}</small>
+        <small class="muted" *ngIf="field.optionsPath && !cargandoOpciones[field.key] && !errorOpciones[field.key] && !opcionesRelacion[field.key]?.length">No hay opciones disponibles.</small>
+        <input *ngIf="field.type === 'checkbox'" [name]="field.key" type="checkbox" [(ngModel)]="formulario[field.key]">{{ field.type === 'checkbox' ? field.label : '' }}
+      </label>
+      <button class="primary submit" type="submit" [disabled]="guardando">{{ guardando ? 'Guardando…' : (editingId ? 'Guardar cambios' : 'Guardar registro') }}</button>
+      <button *ngIf="editingId" class="secondary submit" type="button" (click)="cancelarEdicion()">Cancelar edición</button>
+    </form>
+  </section>
+
+  <section class="panel helper-panel" *ngIf="page === 'fermentacion' && puedeEscribir">
+    <h2>Completar fermentación</h2><p class="muted">Se requieren al menos cuatro días de control registrados.</p>
+    <form class="inline-form" (ngSubmit)="completarFermentacion()"><label>Lote<select name="loteCompletarId" [(ngModel)]="loteCompletarId" required><option [ngValue]="null">Selecciona un lote…</option><option *ngFor="let lote of lotesDisponibles" [ngValue]="lote['id']">{{ lote['codigoLote'] }} · {{ lote['variedad'] }} · {{ lote['estado'] }}</option></select></label><button class="secondary" type="submit">Completar etapa</button></form>
+  </section>
+
+  <section class="panel table-panel">
+    <div class="section-heading"><h2>Registros</h2><div><button class="secondary" type="button" (click)="exportarPdf()" [disabled]="!rows.length">Guardar como PDF</button></div></div>
+    <p class="muted" *ngIf="cargando">Cargando información…</p>
+    <p class="muted" *ngIf="!cargando && !rows.length && !error">{{ config.emptyText || 'No hay registros para mostrar.' }}</p>
+    <div class="table-scroll" *ngIf="rows.length">
+      <table><thead><tr><th *ngFor="let column of config.columns">{{ column.label }}</th><th *ngIf="puedeEscribir && (config.rowAction || config.editable)">Acciones</th></tr></thead>
+        <tbody><tr *ngFor="let row of rows"><td *ngFor="let column of config.columns">{{ row[column.key] ?? '—' }}</td>
+          <td *ngIf="puedeEscribir && (config.rowAction || config.editable)">
+            <button *ngIf="config.editable" class="text-button" type="button" (click)="editarRegistro(row)">Editar</button>
+            <button *ngIf="config.rowAction === 'confirmar-pedido' && row.estadoPedido === 'PENDIENTE'" class="text-button" type="button" (click)="ejecutarAccion(row)">Confirmar pedido</button>
+            <button *ngIf="config.rowAction === 'confirmar-pedido' && row.estadoPedido === 'PENDIENTE'" class="text-button" type="button" (click)="cancelarPedido(row)">Cancelar y liberar reserva</button>
+            <button *ngIf="config.rowAction === 'estado-cajon' && (row.estado === 'DISPONIBLE' || row.estado === 'MANTENIMIENTO')" class="text-button" type="button" (click)="ejecutarAccion(row)">{{ row.estado === 'MANTENIMIENTO' ? 'Marcar disponible' : 'Enviar a mantenimiento' }}</button>
+            <button *ngIf="config.rowAction === 'estado-proveedor' || config.rowAction === 'estado-usuario' || config.rowAction === 'estado-empleado'" class="text-button" type="button" (click)="ejecutarAccion(row)">{{ row.activo ? 'Desactivar' : 'Activar' }}</button>
+          </td>
+        </tr></tbody>
+      </table>
+    </div>
+  </section>
+</main>

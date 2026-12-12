@@ -1,0 +1,37 @@
+<main class="page dashboard-page">
+  <div class="dashboard-heading">
+    <div><p class="eyebrow">{{ roleLabel(api.rol()) }} · PANEL DE CONTROL</p><h1>Hola, {{ api.nombre() || 'equipo Cacao Premium' }}</h1><p class="muted">Aquí tienes el resumen y los accesos que corresponden a tu perfil.</p></div>
+    <span class="role-chip">{{ roleLabel(api.rol()) }}</span>
+  </div>
+
+  <p class="error" role="alert" *ngIf="error">{{ error }}</p>
+  <p class="muted" *ngIf="cargando">Cargando indicadores…</p>
+
+  <section class="panel filter-panel">
+    <label>Desde <input type="date" [value]="desde" (change)="desde = $any($event.target).value"></label>
+    <label>Hasta <input type="date" [value]="hasta" (change)="hasta = $any($event.target).value"></label>
+    <button class="secondary" type="button" (click)="cargarResumen()" [disabled]="cargando || !!(desde && hasta && desde > hasta)">Aplicar fechas</button>
+    <button class="secondary" type="button" (click)="desde = ''; hasta = ''; cargarResumen()">Limpiar</button>
+    <button class="secondary" type="button" (click)="exportarPdf()" [disabled]="!resumen">Guardar como PDF</button>
+  </section>
+
+  <section class="kpi-grid" *ngIf="resumen">
+    <article class="kpi-card" *ngFor="let item of indicadores"><span>{{ item.label }}</span><strong>{{ resumen[item.key] | number:'1.0-2' }}</strong><small>{{ item.unit }}</small></article>
+  </section>
+
+  <section class="chart-grid" *ngIf="resumen">
+    <article class="panel chart-panel"><h2>Cosecha por variedad</h2>
+      <div class="bar-row" *ngFor="let dato of (resumen.distribucionPorVariedad | keyvalue)"><span>{{ dato.key }}</span><div class="bar-track"><i [style.width.%]="barra($any(dato.value), resumen.distribucionPorVariedad)"></i></div><b>{{ $any(dato.value) | number:'1.0-1' }} kg</b></div>
+      <p class="muted" *ngIf="!tieneVariedades()">Sin registros en el periodo seleccionado.</p>
+    </article>
+    <article class="panel chart-panel"><h2>Exportaciones por país</h2>
+      <div class="bar-row" *ngFor="let dato of (resumen.exportacionesPorPais | keyvalue)"><span>{{ dato.key }}</span><div class="bar-track"><i [style.width.%]="barra($any(dato.value), resumen.exportacionesPorPais)"></i></div><b>{{ $any(dato.value) | number:'1.0-1' }} kg</b></div>
+      <p class="muted" *ngIf="!tieneExportaciones()">Sin registros en el periodo seleccionado.</p>
+    </article>
+  </section>
+
+  <section class="panel quick-panel"><div class="section-heading"><div><p class="eyebrow">SEGÚN TU PERFIL</p><h2>Acciones disponibles</h2></div></div>
+    <div class="quick-grid"><ng-container *ngFor="let group of api.gruposMenu()"><a class="quick-link" *ngFor="let item of group.items" [routerLink]="item.path"><small>{{ group.label }}</small><strong>{{ item.label }}</strong><span>→</span></a></ng-container></div>
+    <p class="muted" *ngIf="api.gruposMenu().length === 0">No hay módulos asignados a este perfil.</p>
+  </section>
+</main>

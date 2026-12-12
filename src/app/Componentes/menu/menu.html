@@ -1,0 +1,14 @@
+<header class="topbar">
+  <a class="brand" [routerLink]="api.obtenerToken() ? '/panel' : '/inicio'"><span class="brand-mark">C</span><span>Cacao <strong>Premium</strong><small>INTRANET DE GESTIÓN</small></span></a>
+  <nav aria-label="Navegación principal">
+    <a *ngIf="!api.obtenerToken()" routerLink="/inicio" routerLinkActive="active">Inicio</a>
+    <a *ngIf="!api.obtenerToken()" routerLink="/acceso" routerLinkActive="active">Iniciar sesión</a>
+    <a *ngIf="api.obtenerToken()" routerLink="/panel" routerLinkActive="active">Panel</a>
+    <details class="nav-group" *ngFor="let group of api.gruposMenu()">
+      <summary>{{ group.label }}</summary>
+      <div class="nav-dropdown"><a *ngFor="let item of group.items" [routerLink]="item.path">{{ item.label }}</a></div>
+    </details>
+    <span class="user-badge" *ngIf="api.obtenerToken()"><strong>{{ api.nombre() }}</strong><small>{{ api.rol() }}</small></span>
+    <button class="logout" *ngIf="api.obtenerToken()" type="button" (click)="salir()">Salir</button>
+  </nav>
+</header>
